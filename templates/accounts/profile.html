@@ -1,0 +1,104 @@
+{% extends "posts/base.html" %}
+
+{% block title %}Mi perfil · Blog Django{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body p-4 p-lg-5">
+                <div class="d-flex flex-column flex-md-row align-items-md-center gap-4">
+                    <div class="flex-shrink-0">
+                        {% if perfil.avatar %}
+                            <img src="{{ perfil.avatar.url }}"
+                                 alt="Avatar de {{ perfil.user.username }}"
+                                 class="profile-avatar rounded-circle">
+                        {% else %}
+                            <div class="profile-avatar profile-avatar-placeholder rounded-circle d-flex align-items-center justify-content-center">
+                                <span>{{ perfil.user.username|first|upper }}</span>
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="flex-grow-1">
+                        <h1 class="h3 mb-1">
+                            {{ perfil.user.get_full_name|default:perfil.user.username }}
+                        </h1>
+                        <p class="text-secondary mb-1">@{{ perfil.user.username }}</p>
+                        <p class="text-secondary mb-2">
+                            {{ perfil.user.email|default:"Correo no especificado" }}
+                        </p>
+                        <p class="text-secondary small mb-0">
+                            Miembro desde {{ perfil.user.date_joined|date:"d M Y" }}
+                        </p>
+                    </div>
+
+                    <a href="{% url 'perfil_editar' %}" class="btn btn-primary align-self-start">
+                        Editar perfil
+                    </a>
+                </div>
+
+                <hr class="my-4">
+
+                <h2 class="h5 mb-2">Biografía</h2>
+                {% if perfil.biografia %}
+                    <div class="text-secondary">{{ perfil.biografia|linebreaks }}</div>
+                {% else %}
+                    <p class="text-secondary mb-0">Todavía no agregaste una biografía.</p>
+                {% endif %}
+
+                {% if perfil.link_web %}
+                    <h2 class="h5 mt-4 mb-2">Sitio web</h2>
+                    <a href="{{ perfil.link_web }}" target="_blank" rel="noopener noreferrer">
+                        {{ perfil.link_web }}
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-4 p-lg-5">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <h2 class="h4 mb-0">Mis publicaciones</h2>
+                    <span class="text-secondary small">
+                        {{ publicaciones|length }} publicación{{ publicaciones|length|pluralize }}
+                    </span>
+                </div>
+
+                {% if publicaciones %}
+                    <div class="list-group list-group-flush">
+                        {% for post in publicaciones %}
+                            <div class="list-group-item px-0 py-3">
+                                <div class="d-flex flex-column flex-md-row justify-content-between gap-2">
+                                    <div>
+                                        <a href="{{ post.get_absolute_url }}" class="fw-semibold text-decoration-none">
+                                            {{ post.titulo }}
+                                        </a>
+                                        <div class="small text-secondary mt-1">
+                                            {{ post.fecha_creacion|date:"d M Y, H:i" }}
+                                            · {{ post.get_estado_display }}
+                                        </div>
+                                    </div>
+                                    <div class="d-flex align-items-start gap-2">
+                                        <a href="{{ post.get_absolute_url }}" class="btn btn-sm btn-outline-secondary">
+                                            Ver
+                                        </a>
+                                        <a href="{% url 'posts:post_update' post.pk %}" class="btn btn-sm btn-outline-secondary">
+                                            Editar
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-secondary mb-3">Todavía no creaste publicaciones.</p>
+                    <a href="{% url 'posts:post_create' %}" class="btn btn-primary">
+                        Crear mi primera publicación
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

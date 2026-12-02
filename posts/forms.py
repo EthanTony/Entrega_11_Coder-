@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.contrib.auth.models import User
 
-from .models import Post
+from .models import Perfil, Post
 
 
 class PostForm(forms.ModelForm):
@@ -34,6 +34,35 @@ class PostForm(forms.ModelForm):
             "contenido": "Contenido",
             "estado": "Estado",
             "image": "Imagen (opcional)",
+        }
+
+
+class PerfilForm(forms.ModelForm):
+    """Edición de los datos adicionales del perfil."""
+
+    class Meta:
+        model = Perfil
+        fields = ("biografia", "avatar", "link_web")
+        widgets = {
+            "biografia": forms.Textarea(
+                attrs={
+                    "class": "form-control",
+                    "rows": 6,
+                    "placeholder": "Cuéntanos un poco sobre ti...",
+                }
+            ),
+            "avatar": forms.ClearableFileInput(attrs={"class": "form-control"}),
+            "link_web": forms.URLInput(
+                attrs={
+                    "class": "form-control",
+                    "placeholder": "https://tu-sitio.com",
+                }
+            ),
+        }
+        labels = {
+            "biografia": "Biografía",
+            "avatar": "Avatar",
+            "link_web": "Sitio web",
         }
 
 

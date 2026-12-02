@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
+from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import redirect, render
 from django.urls import reverse_lazy
@@ -13,8 +14,8 @@ from django.views.generic import (
     UpdateView,
 )
 
-from .forms import LoginForm, PostForm, RegisterForm, SearchForm
-from .models import Post
+from .forms import LoginForm, PerfilForm, PostForm, RegisterForm, SearchForm
+from .models import Perfil, Post
 
 
 def inicio(request):
@@ -127,6 +128,41 @@ class PostDeleteView(AuthorOrStaffRequiredMixin, DeleteView):
         return response
 
 
+class PerfilDetailView(LoginRequiredMixin, DetailView):
+    """Perfil privado del usuario autenticado."""
+
+    model = Perfil
+    template_name = "accounts/profile.html"
+    context_object_name = "perfil"
+
+    def get_object(self, queryset=None):
+        perfil, _ = Perfil.objects.get_or_create(user=self.request.user)
+        return perfil
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["publicaciones"] = self.request.user.posts.all()
+        return context
+
+
+class PerfilUpdateView(LoginRequiredMixin, UpdateView):
+    """Edición del perfil del usuario autenticado."""
+
+    model = Perfil
+    form_class = PerfilForm
+    template_name = "accounts/profile_form.html"
+    success_url = reverse_lazy("perfil")
+
+    def get_object(self, queryset=None):
+        perfil, _ = Perfil.objects.get_or_create(user=self.request.user)
+        return perfil
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.success(self.request, "Tu perfil se actualizó correctamente.")
+        return response
+
+
 class RegisterView(FormView):
     """Registro de nuevos usuarios."""
 
@@ -140,7 +176,10 @@ class RegisterView(FormView):
         return super().dispatch(request, *args, **kwargs)
 
     def form_valid(self, form):
-        form.save()
+        with transaction.atomic():
+            usuario = form.save()
+            Perfil.objects.create(user=usuario)
+
         messages.success(
             self.request,
             "Tu cuenta se creó correctamente. Ya puedes iniciar sesión.",

@@ -1,0 +1,28 @@
+{% extends "posts/base.html" %}
+
+{% block title %}Editar perfil · Blog Django{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-4 p-lg-5">
+                <h1 class="h3 mb-2">Editar perfil</h1>
+                <p class="text-secondary mb-4">
+                    Actualiza tu biografía, tu avatar o el enlace a tu sitio web.
+                </p>
+
+                <form method="post" enctype="multipart/form-data" novalidate>
+                    {% csrf_token %}
+                    {% include "partials/form_fields.html" %}
+
+                    <div class="d-flex flex-wrap gap-2 mt-4">
+                        <button type="submit" class="btn btn-primary px-4">Guardar cambios</button>
+                        <a href="{% url 'perfil' %}" class="btn btn-outline-secondary">Cancelar</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

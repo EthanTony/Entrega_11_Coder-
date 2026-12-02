@@ -8,7 +8,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from .models import Post
+from .models import Perfil, Post
 
 
 class PostModelTests(TestCase):
@@ -260,6 +260,9 @@ class AuthenticationTests(TestCase):
         )
         self.assertRedirects(response, reverse("login"))
         self.assertTrue(User.objects.filter(username="nuevo_usuario").exists())
+        self.assertTrue(
+            Perfil.objects.filter(user__username="nuevo_usuario").exists()
+        )
         self.assertContains(response, "Tu cuenta se creó correctamente")
 
     def test_register_rejects_mismatched_passwords(self):
@@ -307,6 +310,196 @@ class AuthenticationTests(TestCase):
         self.assertContains(response, "Nueva publicación")
         self.assertContains(response, "Cerrar sesión")
         self.assertNotContains(response, "Registrarse")
+
+
+class PerfilModelTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.usuario = User.objects.create_user(
+            username="perfil", password="ClaveSegura123!"
+        )
+        cls.perfil = Perfil.objects.create(user=cls.usuario)
+
+    def test_str_returns_username(self):
+        self.assertEqual(str(self.perfil), "Perfil de perfil")
+
+    def test_campos_opcionales_pueden_estar_vacios(self):
+        self.assertEqual(self.perfil.biografia, "")
+        self.assertFalse(bool(self.perfil.avatar))
+        self.assertEqual(self.perfil.link_web, "")
+
+    def test_usuario_accede_a_su_perfil_relacionado(self):
+        self.assertEqual(self.usuario.perfil, self.perfil)
+
+
+class PerfilViewTests(TestCase):
+    def setUp(self):
+        self.usuario = User.objects.create_user(
+            username="usuario",
+            email="usuario@example.com",
+            password="ClaveSegura123!",
+        )
+        self.otro = User.objects.create_user(
+            username="otro", password="ClaveSegura123!"
+        )
+        self.publicado = Post.objects.create(
+            titulo="Publicación del perfil",
+            contenido="Contenido publicado.",
+            autor=self.usuario,
+            estado=Post.Estado.PUBLICADO,
+        )
+        self.borrador = Post.objects.create(
+            titulo="Borrador del perfil",
+            contenido="Contenido en borrador.",
+            autor=self.usuario,
+            estado=Post.Estado.BORRADOR,
+        )
+
+    def test_anonimo_redirige_al_login_en_perfil_y_edicion(self):
+        for url in (reverse("perfil"), reverse("perfil_editar")):
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 302)
+            self.assertIn(reverse("login"), response.url)
+            self.assertIn("next=", response.url)
+
+    def test_perfil_se_crea_si_no_existe(self):
+        self.client.login(username="usuario", password="ClaveSegura123!")
+        self.assertFalse(Perfil.objects.filter(user=self.usuario).exists())
+
+        response = self.client.get(reverse("perfil"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(Perfil.objects.filter(user=self.usuario).exists())
+
+    def test_usuario_autenticado_ve_su_perfil(self):
+        self.client.login(username="usuario", password="ClaveSegura123!")
+        response = self.client.get(reverse("perfil"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "accounts/profile.html")
+        self.assertContains(response, self.usuario.username)
+        self.assertContains(response, "Mi perfil")
+        self.assertContains(response, "Biografía")
+
+    def test_perfil_muestra_publicaciones_propias_incluidos_borradores(self):
+        self.client.login(username="usuario", password="ClaveSegura123!")
+        response = self.client.get(reverse("perfil"))
+
+        self.assertContains(response, self.publicado.titulo)
+        self.assertContains(response, self.borrador.titulo)
+
+    def test_perfil_no_expone_biografia_de_otro_usuario(self):
+        Perfil.objects.create(
+            user=self.otro,
+            biografia="Biografía privada del otro usuario",
+        )
+        self.client.login(username="usuario", password="ClaveSegura123!")
+        response = self.client.get(reverse("perfil"))
+
+        self.assertNotContains(response, "Biografía privada del otro usuario")
+
+    def test_usuario_puede_editar_su_perfil(self):
+        self.client.login(username="usuario", password="ClaveSegura123!")
+        response = self.client.post(
+            reverse("perfil_editar"),
+            {
+                "biografia": "Nueva biografía del usuario.",
+                "link_web": "https://example.com",
+            },
+            follow=True,
+        )
+
+        self.assertRedirects(response, reverse("perfil"))
+        perfil = Perfil.objects.get(user=self.usuario)
+        self.assertEqual(perfil.biografia, "Nueva biografía del usuario.")
+        self.assertEqual(perfil.link_web, "https://example.com")
+        self.assertContains(response, "Tu perfil se actualizó correctamente.")
+
+    def test_usuario_no_modifica_perfil_ajeno(self):
+        perfil_otro = Perfil.objects.create(
+            user=self.otro,
+            biografia="Biografía original del otro.",
+        )
+        self.client.login(username="usuario", password="ClaveSegura123!")
+        response = self.client.post(
+            reverse("perfil_editar"),
+            {"biografia": "Intento de cambio ajeno.", "link_web": ""},
+            follow=True,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        perfil_otro.refresh_from_db()
+        self.assertEqual(perfil_otro.biografia, "Biografía original del otro.")
+        self.assertEqual(
+            Perfil.objects.get(user=self.usuario).biografia,
+            "Intento de cambio ajeno.",
+        )
+
+    def test_navbar_muestra_mi_perfil_solo_autenticado(self):
+        response = self.client.get(reverse("posts:post_list"))
+        self.assertNotContains(response, "Mi perfil")
+
+        self.client.login(username="usuario", password="ClaveSegura123!")
+        response = self.client.get(reverse("posts:post_list"))
+        self.assertContains(response, "Mi perfil")
+
+
+class PerfilAvatarTests(TestCase):
+    TINY_GIF = (
+        b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!\xf9\x04"
+        b"\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D"
+        b"\x01\x00;"
+    )
+
+    @classmethod
+    def setUpClass(cls):
+        cls._media_dir = tempfile.mkdtemp()
+        cls._override = override_settings(MEDIA_ROOT=cls._media_dir)
+        cls._override.enable()
+        super().setUpClass()
+
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        cls._override.disable()
+        shutil.rmtree(cls._media_dir, ignore_errors=True)
+
+    def setUp(self):
+        self.usuario = User.objects.create_user(
+            username="con_avatar", password="ClaveSegura123!"
+        )
+        self.client.login(username="con_avatar", password="ClaveSegura123!")
+
+    def test_perfil_permite_avatar_opcional(self):
+        response = self.client.post(
+            reverse("perfil_editar"),
+            {"biografia": "Sin avatar.", "link_web": ""},
+            follow=True,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        perfil = Perfil.objects.get(user=self.usuario)
+        self.assertFalse(bool(perfil.avatar))
+
+    def test_perfil_permite_subir_avatar(self):
+        upload = SimpleUploadedFile(
+            "avatar.gif", self.TINY_GIF, content_type="image/gif"
+        )
+        response = self.client.post(
+            reverse("perfil_editar"),
+            {
+                "biografia": "Con avatar.",
+                "link_web": "",
+                "avatar": upload,
+            },
+            follow=True,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        perfil = Perfil.objects.get(user=self.usuario)
+        self.assertTrue(perfil.avatar)
+        self.assertTrue(os.path.exists(perfil.avatar.path))
+        self.assertContains(response, perfil.avatar.url)
 
 
 class PostEstadoTests(TestCase):

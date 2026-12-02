@@ -3,6 +3,32 @@ from django.db import models
 from django.urls import reverse
 
 
+class Perfil(models.Model):
+    """Datos adicionales del usuario que no forman parte del modelo User."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="perfil",
+        verbose_name="Usuario",
+    )
+    biografia = models.TextField(blank=True, verbose_name="Biografía")
+    avatar = models.ImageField(
+        upload_to="perfiles/",
+        blank=True,
+        null=True,
+        verbose_name="Avatar",
+    )
+    link_web = models.URLField(blank=True, verbose_name="Sitio web")
+
+    class Meta:
+        verbose_name = "Perfil"
+        verbose_name_plural = "Perfiles"
+
+    def __str__(self):
+        return f"Perfil de {self.user.username}"
+
+
 class Post(models.Model):
     """Publicación creada por un usuario del blog."""
 

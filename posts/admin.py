@@ -1,6 +1,17 @@
 from django.contrib import admin
 
-from .models import Post
+from .models import Perfil, Post
+
+
+@admin.register(Perfil)
+class PerfilAdmin(admin.ModelAdmin):
+    list_display = ("user", "link_web", "has_avatar")
+    search_fields = ("user__username", "user__email")
+    list_select_related = ("user",)
+
+    @admin.display(boolean=True, description="Con avatar")
+    def has_avatar(self, obj):
+        return bool(obj.avatar)
 
 
 @admin.register(Post)

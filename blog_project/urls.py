@@ -13,6 +13,16 @@ urlpatterns = [
     path("accounts/register/", views.RegisterView.as_view(), name="register"),
     path("accounts/login/", views.CustomLoginView.as_view(), name="login"),
     path("accounts/logout/", views.CustomLogoutView.as_view(), name="logout"),
+    path(
+        "accounts/profile/",
+        views.PerfilDetailView.as_view(),
+        name="perfil",
+    ),
+    path(
+        "accounts/profile/edit/",
+        views.PerfilUpdateView.as_view(),
+        name="perfil_editar",
+    ),
 ]
 
 if settings.DEBUG:
